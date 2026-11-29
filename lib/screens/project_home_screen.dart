@@ -7,7 +7,9 @@ import '../models/custom_cabinet_node.dart';
 import 'custom_cabinet_designer_screen.dart';
 import '../engine/nesting_engine.dart';
 import 'cutting_results_screen.dart';
-
+import '../models/company_profile.dart';
+import 'company_profile_screen.dart';
+import 'sheet_calculator_screen.dart';
 class ProjectHomeScreen extends StatefulWidget {
   const ProjectHomeScreen({super.key});
 
@@ -19,7 +21,7 @@ class _ProjectHomeScreenState extends State<ProjectHomeScreen> {
   MainCategory _selectedCategory = MainCategory.kitchenBase;
   final List<ConfiguredUnit> _projectUnits = [];
   final List<CustomCabinetDesign> _customDesigns = [];
-
+CompanyProfile _companyProfile = CompanyProfile();
   final TextEditingController _projectNameCtrl = TextEditingController(text: "مشروع جديد");
   final TextEditingController _clientNameCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
@@ -474,6 +476,56 @@ class _ProjectHomeScreenState extends State<ProjectHomeScreen> {
       appBar: AppBar(
         title: const Text("شركة الإسراء - مصمم الوحدات والتقطيع الذكي"),
         actions: [
+          OutlinedButton.icon(
+  onPressed: () async {
+    final updated = await Navigator.push<CompanyProfile>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CompanyProfileScreen(profile: _companyProfile),
+      ),
+    );
+    if (updated != null) {
+      setState(() => _companyProfile = updated);
+    }
+  },
+  icon: const Icon(Icons.business, color: Color(0xFF2DD4BF), size: 18),
+  label: Text(
+    _companyProfile.name,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+  ),
+  style: OutlinedButton.styleFrom(
+    side: const BorderSide(color: Colors.white24),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  ),
+),
+const SizedBox(width: 6),
+OutlinedButton.icon(
+  onPressed: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SheetCalculatorScreen(
+          projectName: _projectNameCtrl.text.trim().isEmpty
+              ? "مشروع جديد"
+              : _projectNameCtrl.text.trim(),
+          clientName: _clientNameCtrl.text.trim(),
+          companyProfile: _companyProfile,
+        ),
+      ),
+    );
+  },
+  icon: const Icon(Icons.grid_view_rounded, color: Color(0xFF2DD4BF), size: 18),
+  label: const Text(
+    "حساب عدد الألواح",
+    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+  ),
+  style: OutlinedButton.styleFrom(
+    side: const BorderSide(color: Color(0xFF14B8A6)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  ),
+),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: OutlinedButton.icon(
@@ -1025,6 +1077,8 @@ class _ProjectHomeScreenState extends State<ProjectHomeScreen> {
                             : _projectNameCtrl.text.trim(),
                         clientName: _clientNameCtrl.text.trim(),
                         result: nestingResult,
+                        companyProfile: _companyProfile,
+                        sourceLabel: 'وحدات جاهزة + تصميم حر',
                       ),
                     ),
                   );

@@ -26,51 +26,85 @@ class CuttingResultsScreen extends StatelessWidget {
   String _explainPieceUsage(String partName) {
     final s = partName.toLowerCase();
     if (s.contains('سقف') || s.contains('top')) {
-      return 'سقف الوحدة العلوي — يغلق الكتلة من الأعلى ويربط الأجناب والقواطيع العلوية؛ راجع اتجاه القشاط والربط مع الجنب.';
+      return 'سقف الوحدة العلوي — يغلق الكتلة من الأعلى ويربط الأجناب والقواطيع العلوية.';
     }
     if (s.contains('قاعدة') || s.contains('bottom')) {
-      return 'قاعدة الوحدة السفلية — تتحمل وزن المحتويات والأرفف وتثبّت الأجناب والقواطيع السفلية بإحكام.';
+      return 'قاعدة الوحدة السفلية — تتحمل وزن المحتويات والأرفف وتثبّت الأجناب والقواطيع السفلية.';
     }
-    if (s.contains('جنب') || s.contains('side') || s.contains('left') || s.contains('right')) {
-      return 'جنب رأسي للشاسيه — يحدد الارتفاع والعمق الكلي للوحدة، وتُركّب عليه الأرفف الداخلية ومفصلات الضلفة.';
+    if (s.contains('جنب') ||
+        s.contains('side') ||
+        s.contains('left') ||
+        s.contains('right')) {
+      return 'جنب رأسي للشاسيه — يحدد الارتفاع والعمق الكلي للوحدة وتُركّب عليه الأرفف والمفصلات.';
     }
     if (s.contains('ظهر') || s.contains('back')) {
-      return 'ظهر الوحدة — يضبط زاوية التربيع (90°) ويمنع التمايل أو الالتواء؛ تأكد من استقامة الأقطار قبل التثبيت النهائي.';
+      return 'ظهر الوحدة — يضبط زاوية التربيع (90°) ويمنع التمايل أو الالتواء.';
     }
     if (s.contains('رف') || s.contains('shel')) {
-      return 'رف داخلي أفقي — يقسم مساحة التخزين؛ راجع عمق الرف وخلوص الباب/المجرى وحافة القشاط الأمامية.';
+      return 'رف داخلي أفقي — يقسم مساحة التخزين ويحدد خلوص العمق والقشاط الأمامي.';
     }
-    if (s.contains('قاطوع') || s.contains('division') || s.contains('divider')) {
-      return 'قاطوع رأسي داخلي — يقسم عرض الوحدة إلى خانات مستقلة لزيادة التحميل وتقسيم الأرفف أو الضلف.';
+    if (s.contains('قاطوع') ||
+        s.contains('division') ||
+        s.contains('divider')) {
+      return 'قاطوع رأسي داخلي — يقسم عرض أو ارتفاع الوحدة إلى خانات مستقلة.';
     }
     if (s.contains('ضلفة') || s.contains('door')) {
-      return 'ضلفة واجهة خارجية — راجع خلوص الفتح والغلق (Gap)، واتجاه الثمرة/القشاط على الحواف الأربع، ومواضع المفصلات.';
+      return 'ضلفة واجهة خارجية — راجع خلوص الفتح والغلق (Gap)، واتجاه الثمرة/القشاط، والمفصلات.';
     }
     if (s.contains('درج') || s.contains('drawer')) {
-      return 'جزء درج (وش أو علبة) — راجع خلوص مجرى السكة الجانبية وارتفاع الدرج حتى لا يحتك بالرف أو الضلفة.';
+      return 'جزء درج (وش أو علبة) — راجع خلوص مجرى السكة الجانبية وارتفاع الدرج.';
     }
     return PolyBoardParser.parseContent(partName).isNotEmpty
         ? PolyBoardParser.parseContent(partName).first.explanation
-        : 'قطعة تقطيع معتمدة ضمن قائمة المشروع — راجع المقاس الصافي، اتجاه الثمرة، وحواف القشاط قبل البدء.';
+        : 'قطعة تقطيع معتمدة ضمن قائمة المشروع — راجع المقاس الصافي وحواف القشاط قبل البدء.';
   }
 
-  String _workshopTipForPiece(dynamic p) {
-    final name = (p.partName ?? '').toString().toLowerCase();
+  String _fallbackEquation(dynamic p) {
+    final String explicitEq = (p.equation ?? '').toString().trim();
+    if (explicitEq.isNotEmpty) return explicitEq;
+
+    final double l = ((p.placedLength ?? 0) as num).toDouble();
+    final double w = ((p.placedWidth ?? 0) as num).toDouble();
+    final String name = (p.partName ?? '').toString().toLowerCase();
+
+    if (name.contains('قاطوع') || name.contains('division')) {
+      return 'المقاس: ${l.toStringAsFixed(1)} × ${w.toStringAsFixed(1)} سم\n'
+          'المعادلة: الارتفاع الصافي = الارتفاع الكلي − (تخانة السقف + القاعدة + خلوص التجميع) ≈ ${l.toStringAsFixed(1)} سم، والعمق = ${w.toStringAsFixed(1)} سم.';
+    }
+    if (name.contains('رف') || name.contains('shel')) {
+      return 'المقاس: ${l.toStringAsFixed(1)} × ${w.toStringAsFixed(1)} سم\n'
+          'المعادلة: العرض = (العرض الداخلي − تخانات القواطيع/الأجناب) ÷ عدد الخانات ≈ ${l.toStringAsFixed(1)} سم، والعمق = ${w.toStringAsFixed(1)} سم.';
+    }
+    if (name.contains('ضلفة') || name.contains('door')) {
+      return 'المقاس: ${l.toStringAsFixed(1)} × ${w.toStringAsFixed(1)} سم\n'
+          'المعادلة: مقاس الضلفة = مقاس الفتحة الصافي − خلوصات الفتح والغلق (Gap) ≈ ${l.toStringAsFixed(1)} × ${w.toStringAsFixed(1)} سم.';
+    }
+    return 'المقاس الصافي للتقطيع: ${l.toStringAsFixed(1)} × ${w.toStringAsFixed(1)} سم.';
+  }
+
+  String _fallbackInstall(dynamic p) {
+    final String explicitInstall = (p.installSteps ?? '').toString().trim();
+    if (explicitInstall.isNotEmpty) return explicitInstall;
+
+    final String name = (p.partName ?? '').toString().toLowerCase();
     final bool rotated = p.rotated == true;
     final String rotNote = rotated
         ? 'تم تدوير القطعة على اللوح لتقليل الهالك؛ راعِ اتجاه الثمرة أثناء التجميع.'
         : 'موضوعة وفق الاتجاه القياسي للوح.';
 
     if (name.contains('ضلفة') || name.contains('door')) {
-      return '$rotNote يُفضّل كبس/لصق شريط الحواف على الجوانب الأربعة وتنعيم الزوايا قبل تركيب المفصلات.';
+      return '$rotNote ركّب الضلفة على المفصلات واضبط الخلوص حولها بعد التجميع.';
     }
     if (name.contains('ظهر') || name.contains('back')) {
-      return '$rotNote ثبّت الظهر بعد قياس القطرين المتعامدين للتأكد من أن الوحدة مربّعة 100%.';
+      return '$rotNote قِس قطرَي الوحدة للتأكد من زاوية 90° ثم ثبّت الظهر.';
     }
-    if (name.contains('قاطوع') || name.contains('division') || name.contains('رف') || name.contains('shel')) {
-      return '$rotNote علّم أماكن التثبيت بدقة على الأجناب والقاعدة/السقف قبل الربط النهائي.';
+    if (name.contains('قاطوع') ||
+        name.contains('division') ||
+        name.contains('رف') ||
+        name.contains('shel')) {
+      return '$rotNote علّم أماكن الربط بدقة على الجنب/القاعدة/السقف ثم ثبّت القطعة باستقامة.';
     }
-    return '$rotNote تحقق من المقاس بالمتر أو القدم قبل القص وتجنب خدش الوجه الظاهر.';
+    return '$rotNote راجع المقاس وحواف القشاط قبل التركيب النهائي.';
   }
 
   String _formatEdges(dynamic p) {
@@ -85,12 +119,17 @@ class CuttingResultsScreen extends StatelessWidget {
     }
     final name = (p.partName ?? '').toString().toLowerCase();
     if (name.contains('ضلفة') || name.contains('door')) {
-      return 'شريط PVC: 4 جوانب (موصى به للواجهة)';
+      return 'شريط PVC: 4 جوانب';
     }
-    if (name.contains('رف') || name.contains('shel') || name.contains('سقف') || name.contains('top') || name.contains('قاعدة') || name.contains('bottom')) {
-      return 'شريط PVC: حافة أمامية/طولية حسب التشطيب';
+    if (name.contains('رف') ||
+        name.contains('shel') ||
+        name.contains('سقف') ||
+        name.contains('top') ||
+        name.contains('قاعدة') ||
+        name.contains('bottom')) {
+      return 'شريط PVC: حواف التشطيب';
     }
-    return 'بدون شريط حواف محدد';
+    return 'بدون شريط حواف';
   }
 
   double _pieceEdgeMeters(dynamic p) {
@@ -111,6 +150,93 @@ class CuttingResultsScreen extends StatelessWidget {
       return l;
     }
     return 0.0;
+  }
+
+  void _openPieceDetailsSheet(BuildContext context, dynamic p) {
+    final double l = ((p.placedLength ?? 0) as num).toDouble();
+    final double w = ((p.placedWidth ?? 0) as num).toDouble();
+    final String equation = _fallbackEquation(p);
+    final String install = _fallbackInstall(p);
+    final String usage = _explainPieceUsage((p.partName ?? '').toString());
+    final String edges = _formatEdges(p);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF161F30),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                "${p.id} — ${p.partName}",
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF2DD4BF),
+                ),
+              ),
+            ),
+            Text(
+              "${l.toStringAsFixed(1)} × ${w.toStringAsFixed(1)} سم",
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: Colors.amberAccent,
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "$usage | $edges",
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFF14B8A6).withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Text(
+                  "طريقة الحساب / المعادلة:\n$equation",
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "التركيب: $install",
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF99F6E4),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text(
+              "إغلاق",
+              style: TextStyle(color: Color(0xFF2DD4BF)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -173,8 +299,10 @@ class CuttingResultsScreen extends StatelessWidget {
                   final clientHeader = [
                     if (clientName.trim().isNotEmpty) "العميل: $clientName",
                     "الشركة: ${company.name}",
-                    if (company.phone.trim().isNotEmpty) "هاتف: ${company.phone}",
-                    if (company.address.trim().isNotEmpty) "العنوان: ${company.address}",
+                    if (company.phone.trim().isNotEmpty)
+                      "هاتف: ${company.phone}",
+                    if (company.address.trim().isNotEmpty)
+                      "العنوان: ${company.address}",
                   ].join("  |  ");
 
                   ExportService.exportToPdf(
@@ -227,7 +355,8 @@ class CuttingResultsScreen extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.business, color: Color(0xFF2DD4BF), size: 18),
+                      const Icon(Icons.business,
+                          color: Color(0xFF2DD4BF), size: 18),
                       const SizedBox(width: 8),
                       Text(
                         company.name,
@@ -241,20 +370,23 @@ class CuttingResultsScreen extends StatelessWidget {
                         const SizedBox(width: 12),
                         Text(
                           "📞 ${company.phone}",
-                          style: const TextStyle(fontSize: 12, color: Colors.white70),
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.white70),
                         ),
                       ],
                       if (company.address.trim().isNotEmpty) ...[
                         const SizedBox(width: 12),
                         Text(
                           "📍 ${company.address}",
-                          style: const TextStyle(fontSize: 12, color: Colors.white70),
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.white70),
                         ),
                       ],
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF14B8A6).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
@@ -272,7 +404,7 @@ class CuttingResultsScreen extends StatelessWidget {
               ),
             ),
 
-            // دليل تنفيذ سريع لمن لا يعرف تفاصيل المشروع أو الوحدة
+            // دليل تنفيذ سريع للورشة
             Container(
               width: double.infinity,
               color: const Color(0xFF132238),
@@ -290,11 +422,11 @@ class CuttingResultsScreen extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    "1) ابدأ بقص ألواح الشاسيه (قاعدة، سقف، أجناب) وراجع الزاوية 90°",
+                    "1) قص ألواح الشاسيه (قاعدة، سقف، أجناب) وراجع زاوية 90°",
                     style: TextStyle(color: Colors.white70, fontSize: 11.5),
                   ),
                   Text(
-                    "2) ثبّت القواطيع والأرفف الداخلية ثم الظهر والضلفة مع مراعاة الخلوص والقشاط",
+                    "2) ثبّت القواطيع والأرفف والظهر والضلفة",
                     style: TextStyle(color: Colors.white70, fontSize: 11.5),
                   ),
                 ],
@@ -370,10 +502,9 @@ class CuttingResultsScreen extends StatelessWidget {
                           materialName: mat,
                           sheets: sheets,
                           materialEdgeMeters: matEdgeMeters,
-                          explainBuilder: _explainPieceUsage,
                           edgeBuilder: _formatEdges,
-                          tipBuilder: _workshopTipForPiece,
                           pieceEdgeMetersBuilder: _pieceEdgeMeters,
+                          onPieceTap: (p) => _openPieceDetailsSheet(context, p),
                         );
                       }).toList(),
                     ),
@@ -411,26 +542,24 @@ class _MaterialSheetsView extends StatelessWidget {
   final String materialName;
   final List<NestingSheet> sheets;
   final double materialEdgeMeters;
-  final String Function(String partName) explainBuilder;
   final String Function(dynamic p) edgeBuilder;
-  final String Function(dynamic p) tipBuilder;
   final double Function(dynamic p) pieceEdgeMetersBuilder;
+  final void Function(dynamic p) onPieceTap;
 
   const _MaterialSheetsView({
     required this.materialName,
     required this.sheets,
     required this.materialEdgeMeters,
-    required this.explainBuilder,
     required this.edgeBuilder,
-    required this.tipBuilder,
     required this.pieceEdgeMetersBuilder,
+    required this.onPieceTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
       padding: const EdgeInsets.all(20),
-      itemCount: sheets.length + 2,
+      itemCount: sheets.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
           return Container(
@@ -452,56 +581,11 @@ class _MaterialSheetsView extends StatelessWidget {
                       color: Color(0xFF2DD4BF)),
                 ),
                 Text(
-                  "عدد الألواح: ${sheets.length}  |  شريط الحواف المطلوب لهذه الخامة: ${materialEdgeMeters.toStringAsFixed(2)} متر",
+                  "عدد الألواح: ${sheets.length}  |  شريط الحواف: ${materialEdgeMeters.toStringAsFixed(2)} متر",
                   style: const TextStyle(
                       fontSize: 13,
                       color: Colors.orangeAccent,
                       fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          );
-        }
-
-        if (index == sheets.length + 1) {
-          return Container(
-            margin: const EdgeInsets.only(top: 4, bottom: 20),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF161F30),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFF14B8A6).withValues(alpha: 0.4)),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "خطوات التجميع النهائية في الورشة (دليل خطوة بخطوة)",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF2DD4BF),
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  "1. فرز القطع وتأكيد المقاسات: طابق كل قطعة بالكود والمقاس المكتوب (طول × عرض بالسم) قبل تشغيل المنشار أو الراوتر.",
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  "2. تقفيل الشاسيه الرئيسي: اربط القاعدة السفلية والسقف العلوي مع الأجناب، ثم ثبّت القواطيع الرأسية والأرفف الداخلية.",
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  "3. ضبط التربيع والظهر: قِس قطرَي الوحدة من الزوايا المتقابلة؛ إذا تساويا فالزاوية 90° صحيحة، ثم ثبّت الظهر.",
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  "4. تركيب الواجهة والتشطيب: ركّب الضلفة والمفصلات واضبط الخلوص (Gap) ونظّف بقايا الغراء أو القشاط قبل التسليم.",
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
             ),
@@ -531,7 +615,7 @@ class _MaterialSheetsView extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "لوح رقم #${sheet.sheetNumber} (${sheet.sheetLength.toInt()} × ${sheet.sheetWidth.toInt()} سم) — يحتوي على ${sheet.placedPieces.length} قطعة",
+                    "لوح رقم #${sheet.sheetNumber} (${sheet.sheetLength.toInt()} × ${sheet.sheetWidth.toInt()} سم) — ${sheet.placedPieces.length} قطعة",
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.bold),
                   ),
@@ -568,33 +652,26 @@ class _MaterialSheetsView extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              const Text(
-                "تفاصيل وشرح القطع المقصوصة في هذا اللوح:",
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2DD4BF),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // قائمة مفصلة بالقطع وشرح كل قطعة داخل اللوح
+              // قائمة مختصرة مع أيقونة المعادلة لكل قطعة في اللوح
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: sheet.placedPieces.length,
-                separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10),
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, color: Colors.white10),
                 itemBuilder: (_, pIdx) {
                   final p = sheet.placedPieces[pIdx];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 6, horizontal: 6),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF14B8A6).withValues(alpha: 0.2),
+                            color: const Color(0xFF14B8A6)
+                                .withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -611,32 +688,50 @@ class _MaterialSheetsView extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                "${p.partName} — مقاس: ${p.placedLength.toStringAsFixed(1)} × ${p.placedWidth.toStringAsFixed(1)} سم ${p.rotated ? '(تم تدوير القطعة لتقليل الهالك)' : ''}",
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                "${explainBuilder(p.partName)} | ${edgeBuilder(p)}",
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: Colors.white70,
-                                ),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      p.partName,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    "${p.placedLength.toStringAsFixed(1)} × ${p.placedWidth.toStringAsFixed(1)} سم${p.rotated ? ' (مُدوّرة)' : ''}",
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF2DD4BF),
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                tipBuilder(p),
+                                edgeBuilder(p),
                                 style: const TextStyle(
                                   fontSize: 11,
-                                  color: Color(0xFF99F6E4),
+                                  color: Colors.amberAccent,
                                 ),
                               ),
                             ],
                           ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: 'معادلة المقاس وطريقة التركيب',
+                          icon: const Icon(
+                            Icons.calculate_outlined,
+                            color: Color(0xFF2DD4BF),
+                            size: 20,
+                          ),
+                          onPressed: () => onPieceTap(p),
                         ),
                       ],
                     ),
@@ -727,14 +822,22 @@ class _SheetBoardPainter extends CustomPainter {
 
       if (!p.rotated) {
         if (p.edgeL1) canvas.drawLine(rect.topLeft, rect.topRight, edgePaint);
-        if (p.edgeL2) canvas.drawLine(rect.bottomLeft, rect.bottomRight, edgePaint);
+        if (p.edgeL2) {
+          canvas.drawLine(rect.bottomLeft, rect.bottomRight, edgePaint);
+        }
         if (p.edgeW1) canvas.drawLine(rect.topLeft, rect.bottomLeft, edgePaint);
-        if (p.edgeW2) canvas.drawLine(rect.topRight, rect.bottomRight, edgePaint);
+        if (p.edgeW2) {
+          canvas.drawLine(rect.topRight, rect.bottomRight, edgePaint);
+        }
       } else {
         if (p.edgeL1) canvas.drawLine(rect.topLeft, rect.bottomLeft, edgePaint);
-        if (p.edgeL2) canvas.drawLine(rect.topRight, rect.bottomRight, edgePaint);
+        if (p.edgeL2) {
+          canvas.drawLine(rect.topRight, rect.bottomRight, edgePaint);
+        }
         if (p.edgeW1) canvas.drawLine(rect.topLeft, rect.topRight, edgePaint);
-        if (p.edgeW2) canvas.drawLine(rect.bottomLeft, rect.bottomRight, edgePaint);
+        if (p.edgeW2) {
+          canvas.drawLine(rect.bottomLeft, rect.bottomRight, edgePaint);
+        }
       }
 
       if (rw > 34 && rh > 18) {

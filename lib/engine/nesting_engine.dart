@@ -12,6 +12,8 @@ class CutPiece {
   final bool edgeL2;
   final bool edgeW1;
   final bool edgeW2;
+  final String equation;
+  final String installSteps;
 
   // تُملأ بعد الرص على اللوح
   double x = 0;
@@ -31,6 +33,8 @@ class CutPiece {
     this.edgeL2 = false,
     this.edgeW1 = false,
     this.edgeW2 = false,
+    this.equation = '',
+    this.installSteps = '',
   });
 
   double get area => length * width;
@@ -119,7 +123,8 @@ class NestingResult {
       }
     }
     if (totalBoardArea <= 0) return 0;
-    return math.max(0.0, ((totalBoardArea - totalUsedArea) / totalBoardArea) * 100.0);
+    return math.max(
+        0.0, ((totalBoardArea - totalUsedArea) / totalBoardArea) * 100.0);
   }
 }
 
@@ -163,6 +168,8 @@ class NestingEngine {
             edgeL2: (item['edgeL2'] as bool?) ?? false,
             edgeW1: (item['edgeW1'] as bool?) ?? false,
             edgeW2: (item['edgeW2'] as bool?) ?? false,
+            equation: (item['equation'] as String?) ?? '',
+            installSteps: (item['installSteps'] as String?) ?? '',
           ),
         );
       }
@@ -195,7 +202,9 @@ class NestingEngine {
         ..sort((a, b) {
           final areaCmp = b.area.compareTo(a.area);
           if (areaCmp != 0) return areaCmp;
-          return math.max(b.length, b.width).compareTo(math.max(a.length, a.width));
+          return math
+              .max(b.length, b.width)
+              .compareTo(math.max(a.length, a.width));
         });
 
       final List<_ActiveBin> bins = [];
@@ -314,23 +323,26 @@ class _ActiveBin {
     placed.add(piece);
 
     // تقسيم المستطيلات الحرة المتقاطعة مع القطعة المضافة (مع مراعاة Kerf)
-    final double occupiedW = math.min(freeRects.firstWhere((r) => identical(r, best!.rect)).width, best.w + kerf);
+    final double occupiedW = math.min(best.rect.width, best.w + kerf);
     final double occupiedH = math.min(best.rect.height, best.h + kerf);
 
     final List<FreeRect> nextFree = [];
     for (final r in freeRects) {
-      if (!_intersects(r.x, r.y, r.width, r.height, best.x, best.y, occupiedW, occupiedH)) {
+      if (!_intersects(
+          r.x, r.y, r.width, r.height, best.x, best.y, occupiedW, occupiedH)) {
         nextFree.add(r);
       } else {
         // يمين القطعة
         final double rightX = best.x + occupiedW;
         if (rightX < r.x + r.width - 1e-6) {
-          nextFree.add(FreeRect(rightX, r.y, (r.x + r.width) - rightX, r.height));
+          nextFree.add(
+              FreeRect(rightX, r.y, (r.x + r.width) - rightX, r.height));
         }
         // أسفل القطعة
         final double bottomY = best.y + occupiedH;
         if (bottomY < r.y + r.height - 1e-6) {
-          nextFree.add(FreeRect(r.x, bottomY, r.width, (r.y + r.height) - bottomY));
+          nextFree.add(
+              FreeRect(r.x, bottomY, r.width, (r.y + r.height) - bottomY));
         }
       }
     }
@@ -351,8 +363,14 @@ class _ActiveBin {
   }
 
   bool _intersects(
-    double ax, double ay, double aw, double ah,
-    double bx, double by, double bw, double bh,
+    double ax,
+    double ay,
+    double aw,
+    double ah,
+    double bx,
+    double by,
+    double bw,
+    double bh,
   ) {
     return ax < bx + bw - 1e-6 &&
         ax + aw > bx + 1e-6 &&

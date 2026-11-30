@@ -14,6 +14,12 @@ class _CutRowItem {
   final TextEditingController countCtrl;
   String material;
   String code;
+  bool edgeL1;
+  bool edgeL2;
+  bool edgeW1;
+  bool edgeW2;
+  String equation;
+  String installSteps;
 
   _CutRowItem({
     String name = '',
@@ -22,6 +28,12 @@ class _CutRowItem {
     String count = '1',
     this.material = 'MDF 18 مم',
     this.code = 'بدون',
+    this.edgeL1 = false,
+    this.edgeL2 = false,
+    this.edgeW1 = false,
+    this.edgeW2 = false,
+    this.equation = '',
+    this.installSteps = '',
   })  : nameCtrl = TextEditingController(text: name),
         widthCtrl = TextEditingController(text: width),
         heightCtrl = TextEditingController(text: height),
@@ -57,6 +69,7 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
     'HPL 18 مم',
     'كونتر ساندوتش 18 مم',
     'أبلكاش مفحار 4 مم',
+    'أبلكاش مفحار 6 مم',
     'أكريليك / بولي لاك 18 مم',
   ];
 
@@ -64,6 +77,7 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
     'بدون',
     'شريط طول 1',
     'شريط طول 2',
+    'شريط 3 جوانب',
     'شريط 4 جوانب',
     'مفحار ظهر',
   ];
@@ -90,10 +104,10 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
   }
 
   String _normalizeCode(String rawCode) {
+    if (_codes.contains(rawCode)) return rawCode;
     final c = rawCode.toLowerCase();
-    if (c.contains('4') || c.contains('chf') || c.contains('606')) {
-      return 'شريط 4 جوانب';
-    }
+    if (c.contains('4')) return 'شريط 4 جوانب';
+    if (c.contains('3')) return 'شريط 3 جوانب';
     if (c.contains('طول 1') || c.contains('l1')) return 'شريط طول 1';
     if (c.contains('طول 2') || c.contains('l2')) return 'شريط طول 2';
     if (c.contains('مفحار') || c.contains('6g1') || c.contains('back')) {
@@ -106,14 +120,48 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
     if (_materials.contains(rawMat)) return rawMat;
     final m = rawMat.toLowerCase();
     if (m.contains('hpl')) return 'HPL 18 مم';
-    if (m.contains('4') || m.contains('أبلكاش') || m.contains('back')) {
-      return 'أبلكاش مفحار 4 مم';
-    }
+    if (m.contains('6') || m.contains('back')) return 'أبلكاش مفحار 6 مم';
+    if (m.contains('4') || m.contains('أبلكاش')) return 'أبلكاش مفحار 4 مم';
     if (m.contains('كونتر')) return 'كونتر ساندوتش 18 مم';
     if (m.contains('أكريليك') || m.contains('بولي')) {
       return 'أكريليك / بولي لاك 18 مم';
     }
     return 'MDF 18 مم';
+  }
+
+  void _syncEdgesFromCode(_CutRowItem r) {
+    switch (r.code) {
+      case 'شريط طول 1':
+        r.edgeL1 = true;
+        r.edgeL2 = false;
+        r.edgeW1 = false;
+        r.edgeW2 = false;
+        break;
+      case 'شريط طول 2':
+        r.edgeL1 = true;
+        r.edgeL2 = true;
+        r.edgeW1 = false;
+        r.edgeW2 = false;
+        break;
+      case 'شريط 3 جوانب':
+        r.edgeL1 = true;
+        r.edgeL2 = true;
+        r.edgeW1 = true;
+        r.edgeW2 = false;
+        break;
+      case 'شريط 4 جوانب':
+        r.edgeL1 = true;
+        r.edgeL2 = true;
+        r.edgeW1 = true;
+        r.edgeW2 = true;
+        break;
+      default:
+        r.edgeL1 = false;
+        r.edgeL2 = false;
+        r.edgeW1 = false;
+        r.edgeW2 = false;
+        break;
+    }
   }
 
   void _addRow() {
@@ -203,7 +251,7 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Container(
-              width: 740,
+              width: 760,
               constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(context).size.height * 0.88),
               padding: const EdgeInsets.all(20),
@@ -301,7 +349,7 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                     child: parsedPreview.isEmpty
                         ? const Center(
                             child: Text(
-                              'اختر ملف PolyBoard أو اسحبه لعرض تفاصيل وشرح كل قطعة.',
+                              'اختر ملف PolyBoard أو اسحبه لعرض القطع ومعادلاتها.',
                               style: TextStyle(color: Colors.white54),
                             ),
                           )
@@ -312,19 +360,124 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                             itemBuilder: (_, idx) {
                               final p = parsedPreview[idx];
                               return ListTile(
-                                title: Text(
-                                  '${p.arabicTitle} — العدد: ${p.count} | الخامة: ${p.material}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 13),
+                                dense: true,
+                                title: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        p.arabicTitle,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${p.width.toStringAsFixed(1)} × ${p.height.toStringAsFixed(1)} سم  |  العدد: ${p.count}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12.5,
+                                        color: Color(0xFF2DD4BF),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 subtitle: Padding(
-                                  padding: const EdgeInsets.only(top: 4),
+                                  padding: const EdgeInsets.only(top: 3),
                                   child: Text(
-                                    '${p.explanation}\nالرموز: ${p.codes} | المقاس: ${p.width} × ${p.height} سم',
+                                    '${p.material} • ${p.codes}',
                                     style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: Color(0xFF99F6E4)),
+                                      fontSize: 11.5,
+                                      color: Colors.amberAccent,
+                                    ),
                                   ),
+                                ),
+                                trailing: IconButton(
+                                  tooltip: 'معادلة المقاس وطريقة التركيب',
+                                  icon: const Icon(
+                                    Icons.calculate_outlined,
+                                    color: Color(0xFF2DD4BF),
+                                    size: 20,
+                                  ),
+                                  onPressed: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (infoCtx) => AlertDialog(
+                                        backgroundColor:
+                                            const Color(0xFF161F30),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        title: Text(
+                                          p.arabicTitle,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF2DD4BF),
+                                          ),
+                                        ),
+                                        content: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'المقاس: ${p.width.toStringAsFixed(1)} × ${p.height.toStringAsFixed(1)} سم  (العدد: ${p.count})',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.amberAccent,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Container(
+                                              width: double.infinity,
+                                              padding: const EdgeInsets.all(10),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF0F172A),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                border: Border.all(
+                                                  color: const Color(0xFF14B8A6)
+                                                      .withValues(alpha: 0.4),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                'طريقة الحساب / المعادلة:\n${p.equation}',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Text(
+                                              'التركيب: ${p.installSteps}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF99F6E4),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(infoCtx),
+                                            child: const Text(
+                                              'إغلاق',
+                                              style: TextStyle(
+                                                  color: Color(0xFF2DD4BF)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
                                 ),
                               );
                             },
@@ -352,6 +505,12 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                                       count: p.count.toString(),
                                       material: _normalizeMaterial(p.material),
                                       code: _normalizeCode(p.codes),
+                                      edgeL1: p.edgeL1,
+                                      edgeL2: p.edgeL2,
+                                      edgeW1: p.edgeW1,
+                                      edgeW2: p.edgeW2,
+                                      equation: p.equation,
+                                      installSteps: p.installSteps,
                                     ),
                                   );
                                 }
@@ -394,6 +553,24 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
           : r.nameCtrl.text.trim();
       final mat = _differentSheets ? r.material : _defaultMaterial;
 
+      final bool hasExplicitEdges =
+          r.edgeL1 || r.edgeL2 || r.edgeW1 || r.edgeW2;
+      final bool eL1 = hasExplicitEdges
+          ? r.edgeL1
+          : (r.code == 'شريط طول 1' ||
+              r.code == 'شريط طول 2' ||
+              r.code == 'شريط 3 جوانب' ||
+              r.code == 'شريط 4 جوانب');
+      final bool eL2 = hasExplicitEdges
+          ? r.edgeL2
+          : (r.code == 'شريط طول 2' ||
+              r.code == 'شريط 3 جوانب' ||
+              r.code == 'شريط 4 جوانب');
+      final bool eW1 = hasExplicitEdges
+          ? r.edgeW1
+          : (r.code == 'شريط 3 جوانب' || r.code == 'شريط 4 جوانب');
+      final bool eW2 = hasExplicitEdges ? r.edgeW2 : (r.code == 'شريط 4 جوانب');
+
       rawCutList.add({
         'partName':
             _showEdgeCode && r.code != 'بدون' ? '$partName (${r.code})' : partName,
@@ -402,10 +579,12 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
         'height': h,
         'count': c,
         'hasGrain': !_allowRotation,
-        'edgeL1': r.code == 'شريط طول 1' || r.code == 'شريط 4 جوانب',
-        'edgeL2': r.code == 'شريط طول 2' || r.code == 'شريط 4 جوانب',
-        'edgeW1': r.code == 'شريط 4 جوانب',
-        'edgeW2': r.code == 'شريط 4 جوانب',
+        'edgeL1': eL1,
+        'edgeL2': eL2,
+        'edgeW1': eW1,
+        'edgeW2': eW2,
+        'equation': r.equation,
+        'installSteps': r.installSteps,
       });
     }
 
@@ -639,7 +818,12 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                                                 const TextStyle(fontSize: 11))))
                                     .toList(),
                                 onChanged: (v) {
-                                  if (v != null) setState(() => r.code = v);
+                                  if (v != null) {
+                                    setState(() {
+                                      r.code = v;
+                                      _syncEdgesFromCode(r);
+                                    });
+                                  }
                                 },
                               ),
                             ),

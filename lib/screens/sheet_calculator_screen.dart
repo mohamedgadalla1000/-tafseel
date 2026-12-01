@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import '../engine/nesting_engine.dart';
@@ -192,29 +193,97 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
   void _openPolyBoardImporter() {
     final inputCtrl = TextEditingController();
     List<PolyBoardPieceInfo> parsedPreview = [];
+    Uint8List? cutListBytes;
+    Uint8List? cabinetBytes;
+    String? cutListFileName;
+    String? cabinetFileName;
     String statusMessage =
-        'اسحب ملف PolyBoard (.ocp أو .txt) هنا أو اختره من جهازك ليتم تحليله وشرح قطعه تلقائياً.';
+        'اسحب ملف التقطيع (.txt / .csv) وملف الوحدة الأصلي (.pb-cab / .ocp) معاً أو اخترهما ليتم دمجهما وشرح الغاطس والخلوص تلقائياً.';
 
-    Future<void> loadFilePath(String rawPath, StateSetter setDlgState) async {
-      final cleanPath = rawPath.replaceAll('"', '').trim();
-      final file = File(cleanPath);
-      if (!await file.exists()) {
-        setDlgState(() {
-          statusMessage = 'تعذر الوصول للملف: $cleanPath';
-        });
-        return;
+    void reparseCombined(StateSetter setDlgState) {
+      List<PolyBoardPieceInfo> pieces = [];
+      if (cutListBytes != null) {
+        pieces = PolyBoardParser.parseBytes(
+          cutListBytes!,
+          cabinetBytes: cabinetBytes,
+        );
+      } else if (inputCtrl.text.trim().isNotEmpty) {
+        pieces = PolyBoardParser.parseContent(
+          inputCtrl.text,
+          cabinetBytes: cabinetBytes,
+        );
       }
-      final bytes = await file.readAsBytes();
-      final pieces = PolyBoardParser.parseBytes(bytes);
+
+      final parts = <String>[];
+      if (cutListFileName != null) {
+        parts.add('التقطيع: $cutListFileName');
+      }
+      if (cabinetFileName != null) {
+        parts.add('الوحدة الأصلية: $cabinetFileName');
+      }
+
       setDlgState(() {
         parsedPreview = pieces;
-        statusMessage =
-            'تم تحليل الملف: ${file.uri.pathSegments.last} (${pieces.length} بند)';
+        if (parts.isNotEmpty) {
+          statusMessage =
+              'تم تحميل (${parts.join(' + ')}) — ${pieces.length} بند جاهز للتحليل.';
+        }
       });
     }
 
-    Future<void> pickFileFromWindows(StateSetter setDlgState) async {
+    bool isBinaryCabinetFile(String fileName, Uint8List bytes) {
+      final lower = fileName.toLowerCase();
+      if (lower.endsWith('.pb-cab') ||
+          lower.endsWith('.ocp') ||
+          lower.endsWith('.pp') ||
+          lower.endsWith('.pbx')) {
+        return true;
+      }
+      final header = utf8.decode(bytes.take(64).toList(), allowMalformed: true);
+      return header.contains('KPolyBoardCabinet');
+    }
+
+    Future<void> loadMultipleFilePaths(
+      List<String> rawPaths,
+      StateSetter setDlgState, {
+      String? forcedRole,
+    }) async {
+      for (final rawPath in rawPaths) {
+        final cleanPath = rawPath.replaceAll('"', '').trim();
+        if (cleanPath.isEmpty) continue;
+        final file = File(cleanPath);
+        if (!await file.exists()) {
+          setDlgState(() {
+            statusMessage = 'تعذر الوصول للملف: $cleanPath';
+          });
+          continue;
+        }
+        final bytes = await file.readAsBytes();
+        final fileName = file.uri.pathSegments.last;
+
+        if (forcedRole == 'cabinet' ||
+            (forcedRole == null && isBinaryCabinetFile(fileName, bytes))) {
+          cabinetBytes = bytes;
+          cabinetFileName = fileName;
+        } else {
+          cutListBytes = bytes;
+          cutListFileName = fileName;
+        }
+      }
+      reparseCombined(setDlgState);
+    }
+
+    Future<void> pickFilesFromWindows(
+      StateSetter setDlgState, {
+      String? forcedRole,
+    }) async {
       try {
+        final filter = forcedRole == 'cabinet'
+            ? 'PolyBoard Cabinet (*.pb-cab;*.ocp;*.pp;*.pbx;*.*)|*.*'
+            : forcedRole == 'cutlist'
+                ? 'Cut List Files (*.txt;*.csv;*.*)|*.*'
+                : 'PolyBoard & Cut Files (*.txt;*.csv;*.pb-cab;*.ocp;*.*)|*.*';
+
         final result = await Process.run(
           'powershell',
           [
@@ -223,21 +292,31 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
             '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; '
                 'Add-Type -AssemblyName System.Windows.Forms; '
                 '\$dlg = New-Object System.Windows.Forms.OpenFileDialog; '
-                '\$dlg.Filter = "PolyBoard & Cut Files (*.ocp;*.csv;*.txt;*.*)|*.*"; '
+                '\$dlg.Multiselect = \$true; '
+                '\$dlg.Filter = "$filter"; '
                 'if (\$dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { '
-                '[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes(\$dlg.FileName)) }',
+                '\$joined = (\$dlg.FileNames -join "`n"); '
+                '[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes(\$joined)) }',
           ],
         );
         final b64 = (result.stdout ?? '').toString().trim();
         if (b64.isNotEmpty) {
-          final selectedPath = utf8.decode(base64Decode(b64)).trim();
-          if (selectedPath.isNotEmpty) {
-            await loadFilePath(selectedPath, setDlgState);
+          final decoded = utf8.decode(base64Decode(b64)).trim();
+          final paths = decoded
+              .split(RegExp(r'[\r\n]+'))
+              .where((e) => e.trim().isNotEmpty)
+              .toList();
+          if (paths.isNotEmpty) {
+            await loadMultipleFilePaths(
+              paths,
+              setDlgState,
+              forcedRole: forcedRole,
+            );
           }
         }
       } catch (e) {
         setDlgState(() {
-          statusMessage = 'تعذر فتح نافذة اختيار الملف: $e';
+          statusMessage = 'تعذر فتح نافذة اختيار الملفات: $e';
         });
       }
     }
@@ -251,7 +330,7 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Container(
-              width: 760,
+              width: 780,
               constraints: BoxConstraints(
                   maxHeight: MediaQuery.of(context).size.height * 0.88),
               padding: const EdgeInsets.all(20),
@@ -262,7 +341,7 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'سحب وتحليل وشرح ملفات PolyBoard',
+                        'سحب وتحليل وشرح ملفات PolyBoard (دمج الملفين)',
                         style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
@@ -281,7 +360,10 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                   DropTarget(
                     onDragDone: (details) async {
                       if (details.files.isNotEmpty) {
-                        await loadFilePath(details.files.first.path, setDlgState);
+                        await loadMultipleFilePaths(
+                          details.files.map((f) => f.path).toList(),
+                          setDlgState,
+                        );
                       }
                     },
                     onDragEntered: (_) => setDlgState(() {}),
@@ -297,31 +379,79 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                           width: 1.5,
                         ),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.drive_folder_upload,
-                              color: Color(0xFF2DD4BF), size: 30),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              statusMessage,
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 12.5),
-                            ),
+                          Row(
+                            children: [
+                              const Icon(Icons.drive_folder_upload,
+                                  color: Color(0xFF2DD4BF), size: 30),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  statusMessage,
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 12.5),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          ElevatedButton.icon(
-                            onPressed: () => pickFileFromWindows(setDlgState),
-                            icon: const Icon(Icons.file_open,
-                                color: Colors.black, size: 18),
-                            label: const Text(
-                              'اختيار ملف',
-                              style: TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2DD4BF)),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: () => pickFilesFromWindows(
+                                  setDlgState,
+                                  forcedRole: 'cutlist',
+                                ),
+                                icon: const Icon(Icons.description,
+                                    color: Colors.black, size: 17),
+                                label: Text(
+                                  cutListFileName == null
+                                      ? '1. ملف التقطيع (.txt / .csv)'
+                                      : '✓ التقطيع: $cutListFileName',
+                                  style: const TextStyle(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2DD4BF),
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: () => pickFilesFromWindows(
+                                  setDlgState,
+                                  forcedRole: 'cabinet',
+                                ),
+                                icon: const Icon(Icons.architecture,
+                                    color: Colors.black, size: 17),
+                                label: Text(
+                                  cabinetFileName == null
+                                      ? '2. ملف الوحدة الأصلي (.pb-cab)'
+                                      : '✓ الوحدة: $cabinetFileName',
+                                  style: const TextStyle(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.amberAccent,
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    pickFilesFromWindows(setDlgState),
+                                icon: const Icon(Icons.folder_open,
+                                    size: 17, color: Color(0xFF2DD4BF)),
+                                label: const Text(
+                                  'تحديد الملفين معاً',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -331,14 +461,10 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                   TextField(
                     controller: inputCtrl,
                     maxLines: 2,
-                    onChanged: (val) {
-                      setDlgState(() {
-                        parsedPreview = PolyBoardParser.parseContent(val);
-                      });
-                    },
+                    onChanged: (_) => reparseCombined(setDlgState),
                     decoration: const InputDecoration(
                       hintText:
-                          'اختياري: مسار ملف أو سطور نصية يتم تحليلها تلقائياً...',
+                          'اختياري: سطور قائمة التقطيع النصية يتم دمجها مع ملف الوحدة تلقائياً...',
                       isDense: true,
                       filled: true,
                       fillColor: Color(0xFF0F172A),
@@ -347,10 +473,13 @@ class _SheetCalculatorScreenState extends State<SheetCalculatorScreen> {
                   const SizedBox(height: 12),
                   Expanded(
                     child: parsedPreview.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
-                              'اختر ملف PolyBoard أو اسحبه لعرض القطع ومعادلاتها.',
-                              style: TextStyle(color: Colors.white54),
+                              cabinetFileName != null && cutListFileName == null
+                                  ? 'تم ربط ملف الوحدة الأصلي ($cabinetFileName) — اسحب الآن ملف التقطيع (.txt) لعرض القطع مدمجة.'
+                                  : 'اختر أو اسحب ملف التقطيع وملف الوحدة الأصلي لعرض القطع ومعادلات الغاطس والخلوص.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white54),
                             ),
                           )
                         : ListView.separated(
